@@ -1,4 +1,6 @@
+import fs from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { Pool } from "pg";
 import { drizzle as drizzlePg, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { drizzle as drizzlePglite } from "drizzle-orm/pglite";
@@ -7,6 +9,27 @@ import { vector } from "@electric-sql/pglite/vector";
 import * as schema from "./schema";
 
 export type ActilyDb = NodePgDatabase<typeof schema>;
+
+function resolvePgliteVectorExtension() {
+  const candidate = path.join(
+    process.cwd(),
+    "node_modules",
+    "@electric-sql",
+    "pglite",
+    "dist",
+    "vector.tar.gz",
+  );
+  if (fs.existsSync(candidate)) {
+    return {
+      name: "pgvector",
+      setup: async (_pg: unknown, emscriptenOpts: Record<string, unknown>) => ({
+        emscriptenOpts,
+        bundlePath: pathToFileURL(candidate),
+      }),
+    };
+  }
+  return vector;
+}
 
 type GlobalDbState = {
   dbPromise?: Promise<ActilyDb>;
@@ -26,7 +49,7 @@ export async function createTestDb(): Promise<{
   db: ActilyDb;
   close: () => Promise<void>;
 }> {
-  const client = new PGlite({ extensions: { vector } });
+  const client = new PGlite({ extensions: { vector: resolvePgliteVectorExtension() } });
   await client.waitReady;
   const db = drizzlePglite(client, { schema }) as unknown as ActilyDb;
   return {
@@ -41,32 +64,38 @@ export async function getDb(): Promise<ActilyDb> {
   const state = getGlobalState();
   if (!state.dbPromise) {
     state.dbPromise = (async () => {
-      const databaseUrl = process.env.DATABASE_URL?.trim();
-      let db: ActilyDb;
-      if (
-        databaseUrl &&
-        (databaseUrl.startsWith("postgres://") || databaseUrl.startsWith("postgresql://"))
-      ) {
-        const pool = new Pool({ connectionString: databaseUrl });
-        db = drizzlePg(pool, { schema });
-      } else {
-        const dataDir =
-          databaseUrl && databaseUrl.startsWith("pglite://")
-            ? databaseUrl.replace("pglite://", "")
-            : path.join(process.cwd(), ".actily-pglite");
-        const client = new PGlite(dataDir === "memory" ? undefined : dataDir, {
-          extensions: { vector },
-        });
-        await client.waitReady;
-        db = drizzlePglite(client, { schema }) as unknown as ActilyDb;
-      }
+      try {
+        const databaseUrl = process.env.DATABASE_URL?.trim();
+        let db: ActilyDb;
+        if (
+          databaseUrl &&
+          (databaseUrl.startsWith("postgres://") || databaseUrl.startsWith("postgresql://"))
+        ) {
+          const pool = new Pool({ connectionString: databaseUrl });
+          db = drizzlePg(pool, { schema });
+        } else {
+          const dataDir =
+            databaseUrl && databaseUrl.startsWith("pglite://")
+              ? databaseUrl.replace("pglite://", "")
+              : path.join(process.cwd(), ".actily-pglite");
+          const client = new PGlite({
+            ...(dataDir === "memory" ? {} : { dataDir }),
+            extensions: { vector: resolvePgliteVectorExtension() },
+          });
+          await client.waitReady;
+          db = drizzlePglite(client, { schema }) as unknown as ActilyDb;
+        }
 
-      const { runMigrations } = await import("./migrate");
-      const { seedStarterUnits } = await import("./seed");
-      await runMigrations(db);
-      await seedStarterUnits(db);
-      state.initialized = true;
-      return db;
+        const { runMigrations } = await import("./migrate");
+        const { seedStarterUnits } = await import("./seed");
+        await runMigrations(db);
+        await seedStarterUnits(db);
+        state.initialized = true;
+        return db;
+      } catch (err) {
+        state.dbPromise = undefined;
+        throw err;
+      }
     })();
   }
   return state.dbPromise;
