@@ -365,7 +365,11 @@ export const cardReviews = pgTable(
     idempotencyKey: text("idempotency_key"),
   },
   (table) => [
-    uniqueIndex("card_reviews_idempotency_idx").on(table.idempotencyKey),
+    uniqueIndex("card_reviews_user_card_idempotency_idx").on(
+      table.userId,
+      table.cardId,
+      table.idempotencyKey,
+    ),
   ],
 );
 

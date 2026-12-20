@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, lte, or } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, lte, or } from "drizzle-orm";
 import type { ActilyDb } from "@/server/db/client";
 import {
   collections,
@@ -102,7 +102,14 @@ async function loadAuthorizedObjective(db: ActilyDb, userId: string, objectiveId
   const rows = await db
     .select()
     .from(objectives)
-    .where(isUuid ? eq(objectives.id, objectiveIdOrSlug) : eq(objectives.slug, objectiveIdOrSlug))
+    .where(
+      isUuid
+        ? eq(objectives.id, objectiveIdOrSlug)
+        : and(
+            eq(objectives.slug, objectiveIdOrSlug),
+            or(eq(objectives.ownerId, userId), isNull(objectives.ownerId)),
+          ),
+    )
     .limit(1);
   const obj = rows[0];
   if (!obj) throw new NotFoundError("Objective not found");
@@ -167,7 +174,7 @@ export async function startOrResumeStudySession(
       : null) ??
     allItems.find((i) => !i.isReservedForDelayed && i.itemType === "teach_seed") ??
     allItems.find((i) => !i.isReservedForDelayed && i.validationStatus === "verified") ??
-    allItems[0] ??
+    allItems.find((i) => !i.isReservedForDelayed) ??
     null;
 
   const [session] = await db
@@ -628,7 +635,7 @@ export async function submitTeachTurn(
   const activeItem =
     allItems.find((i) => i.id === session.activePracticeItemId) ??
     allItems.find((i) => !i.isReservedForDelayed && i.itemType === "teach_seed") ??
-    allItems[0];
+    allItems.find((i) => !i.isReservedForDelayed);
 
   // Check if assistance was revealed on the active item
   const exposures = await db
@@ -728,42 +735,18 @@ export async function submitTeachTurn(
     ],
   });
 
-  // Persist learner turn now that Jev succeeded
-  const [learnerTurn] = await db
-    .insert(sessionTurns)
-    .values({
-      sessionId: session.id,
-      userId: params.userId,
-      role: "learner",
-      mode: "teach",
-      content: trimmed,
-      practiceItemId: activeItem?.id ?? null,
-      assistanceRevealed,
-      idempotencyKey: params.idempotencyKey ?? null,
-      createdAt: clock.now(),
-    })
-    .returning();
-
-  // Replace syntheticTurnId in Jev's raw output with real persisted learnerTurn.id
-  const rawData = { ...jevResponse.data };
-  if (Array.isArray(rawData.evidenceTurnIds)) {
-    rawData.evidenceTurnIds = rawData.evidenceTurnIds.map((id) =>
-      id === syntheticTurnId ? learnerTurn.id : id,
-    );
-  }
-
-  const validLearnerIds = new Set([
-    ...priorTurns.filter((t) => t.role === "learner").map((t) => t.id),
-    learnerTurn.id,
-  ]);
-
   const nextUnproductiveStreak =
     verifierResult.reasoningStatus === "complete" ? 0 : session.unproductiveStreak + 1;
   const nextSubstantiveCount = session.substantiveTurnCount + 1;
 
-  const validated = validateAndNormalizeJevDecision(rawData, {
+  // Validate Jev decision & call May BEFORE persisting any DB rows so a May 503 leaves zero orphaned turns!
+  const previewLearnerIds = new Set([
+    ...priorTurns.filter((t) => t.role === "learner").map((t) => t.id),
+    syntheticTurnId,
+  ]);
+  const validated = validateAndNormalizeJevDecision(jevResponse.data, {
     objectiveId: objective.id,
-    validLearnerTurnIds: validLearnerIds,
+    validLearnerTurnIds: previewLearnerIds,
     allowedNextItemIds: new Set(candidateItems.map((c) => c.id)),
     assistanceRevealed,
     priorMisconceptionUnconfirmed: priorUnconfirmed,
@@ -783,25 +766,6 @@ export async function submitTeachTurn(
     ];
     validated.action = "record_success";
   }
-
-  const [decisionRow] = await db
-    .insert(jevDecisions)
-    .values({
-      sessionId: session.id,
-      objectiveId: objective.id,
-      learnerTurnId: learnerTurn.id,
-      action: validated.action,
-      evidenceTurnIdsJson: validated.evidenceTurnIds,
-      reason: validated.reason,
-      misconception: validated.misconception,
-      evidenceUpdatesJson: validated.evidenceUpdates,
-      nextItemId: validated.nextItemId,
-      verifierResultJson: verifierResult as unknown as Record<string, unknown>,
-      modelId: jevResponse.modelId,
-      rawOutputJson: rawData,
-      createdAt: clock.now(),
-    })
-    .returning();
 
   const nextItem = validated.nextItemId
     ? candidateItems.find((c) => c.id === validated.nextItemId) ?? null
@@ -827,6 +791,51 @@ export async function submitTeachTurn(
       { role: "user", content: mayPrompt.user },
     ],
   });
+
+  // Persist learnerTurn, jevDecision, and mayTurn atomically now that both Jev and May succeeded
+  const [learnerTurn] = await db
+    .insert(sessionTurns)
+    .values({
+      sessionId: session.id,
+      userId: params.userId,
+      role: "learner",
+      mode: "teach",
+      content: trimmed,
+      practiceItemId: activeItem?.id ?? null,
+      assistanceRevealed,
+      idempotencyKey: params.idempotencyKey ?? null,
+      createdAt: clock.now(),
+    })
+    .returning();
+
+  const rawData = { ...jevResponse.data };
+  if (Array.isArray(rawData.evidenceTurnIds)) {
+    rawData.evidenceTurnIds = rawData.evidenceTurnIds.map((id) =>
+      id === syntheticTurnId ? learnerTurn.id : id,
+    );
+  }
+  const finalEvidenceTurnIds = validated.evidenceTurnIds.map((id) =>
+    id === syntheticTurnId ? learnerTurn.id : id,
+  );
+
+  const [decisionRow] = await db
+    .insert(jevDecisions)
+    .values({
+      sessionId: session.id,
+      objectiveId: objective.id,
+      learnerTurnId: learnerTurn.id,
+      action: validated.action,
+      evidenceTurnIdsJson: finalEvidenceTurnIds,
+      reason: validated.reason,
+      misconception: validated.misconception,
+      evidenceUpdatesJson: validated.evidenceUpdates,
+      nextItemId: validated.nextItemId,
+      verifierResultJson: verifierResult as unknown as Record<string, unknown>,
+      modelId: jevResponse.modelId,
+      rawOutputJson: rawData,
+      createdAt: clock.now(),
+    })
+    .returning();
 
   const [mayTurn] = await db
     .insert(sessionTurns)
@@ -1148,6 +1157,12 @@ export async function submitPracticeAttempt(
   if (!item || item.objectiveId !== objective.id) {
     throw new NotFoundError("Practice item not found for this objective.");
   }
+  if (item.isReservedForDelayed && session.sessionType !== "delayed_check") {
+    throw new BadRequestError(
+      "This item is reserved for a delayed application check and cannot be attempted in normal practice.",
+      "RESERVED_DELAYED_ITEM",
+    );
+  }
 
   const evidence = await ensureObjectiveEvidence(db, params.userId, objective.id);
   const existingExposure = await db
@@ -1382,10 +1397,12 @@ export async function submitPracticeAttempt(
       clock,
     });
   }
+  const nextSubstantiveCount = session.substantiveTurnCount + 1;
   if (
     session.sessionType === "delayed_check" &&
     session.delayedTaskId &&
-    registeredHooks.onDelayedCheckCompleted
+    registeredHooks.onDelayedCheckCompleted &&
+    (validated.action === "record_success" || nextSubstantiveCount >= 2)
   ) {
     await registeredHooks.onDelayedCheckCompleted({
       userId: params.userId,
@@ -1399,7 +1416,7 @@ export async function submitPracticeAttempt(
     .update(studySessions)
     .set({
       draftText: "",
-      substantiveTurnCount: session.substantiveTurnCount + 1,
+      substantiveTurnCount: nextSubstantiveCount,
       updatedAt: clock.now(),
     })
     .where(eq(studySessions.id, session.id));
@@ -1425,7 +1442,7 @@ export async function getTodayRecommendation(
       db
         .select()
         .from(objectives)
-        .where(or(eq(objectives.ownerId, userId), eq(objectives.status, "active")))
+        .where(or(eq(objectives.ownerId, userId), isNull(objectives.ownerId)))
         .orderBy(asc(objectives.createdAt)),
       db
         .select()

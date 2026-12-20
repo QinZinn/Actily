@@ -6,6 +6,15 @@ import type {
 } from "@/lib/types/domain";
 import type { VerifierResult } from "@/server/learning/verifiers/types";
 
+export function sanitizeUntrustedMetadata(raw: string | null | undefined): string {
+  if (!raw) return "n/a";
+  return raw
+    .replace(/<\/?untrusted_source_passage>/gi, "")
+    .replace(/[\r\n]+/g, " ")
+    .trim()
+    .slice(0, 160);
+}
+
 export function wrapUntrustedSourceContent(rawText: string): string {
   const sanitized = rawText.replace(/<\/?untrusted_source_passage>/gi, "");
   return `<untrusted_source_passage>\n${sanitized}\n</untrusted_source_passage>`;
@@ -48,7 +57,9 @@ export function buildJevPrompt(params: {
   const excerptsBlock = params.excerpts
     .map(
       (e) =>
-        `[passageId=${e.passageId}, page=${e.pageNumber ?? "n/a"}, section=${e.sectionTitle ?? "n/a"}]\n${wrapUntrustedSourceContent(e.quote)}`,
+        `[passageId=${e.passageId}, page=${e.pageNumber ?? "n/a"}]\n${wrapUntrustedSourceContent(
+          `Section: ${sanitizeUntrustedMetadata(e.sectionTitle)}\n${e.quote}`,
+        )}`,
     )
     .join("\n\n");
 
@@ -133,8 +144,9 @@ export function buildTutorPrompt(params: {
   const passageBlocks = params.passages.map((p) =>
     [
       `PASSAGE_ID: ${p.passageId}`,
-      `SOURCE: ${p.sourceTitle} (page ${p.pageNumber ?? "n/a"}, section: ${p.sectionTitle ?? "n/a"}, lang: ${p.originalLanguage})`,
-      wrapUntrustedSourceContent(p.quote),
+      wrapUntrustedSourceContent(
+        `SOURCE: ${sanitizeUntrustedMetadata(p.sourceTitle)} (page ${p.pageNumber ?? "n/a"}, section: ${sanitizeUntrustedMetadata(p.sectionTitle)}, lang: ${sanitizeUntrustedMetadata(p.originalLanguage)})\n${p.quote}`,
+      ),
     ].join("\n"),
   );
 

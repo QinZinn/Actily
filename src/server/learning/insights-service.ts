@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNull, or } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, or } from "drizzle-orm";
 import type { ActilyDb } from "@/server/db/client";
 import {
   delayedTasks,
@@ -16,7 +16,7 @@ import {
 } from "./study-service";
 
 export async function getInsightsDashboard(db: ActilyDb, userId: string) {
-  const [accessibleObjs, evRows, eventRows, turnRows, decisionRows, sessionRows, delayedRows] =
+  const [accessibleObjs, evRows, eventRows, turnRows, sessionRows, delayedRows] =
     await Promise.all([
       db
         .select()
@@ -37,7 +37,6 @@ export async function getInsightsDashboard(db: ActilyDb, userId: string) {
         .from(sessionTurns)
         .where(and(eq(sessionTurns.userId, userId), eq(sessionTurns.role, "learner")))
         .orderBy(asc(sessionTurns.createdAt)),
-      db.select().from(jevDecisions).orderBy(desc(jevDecisions.createdAt)),
       db
         .select()
         .from(studySessions)
@@ -49,6 +48,21 @@ export async function getInsightsDashboard(db: ActilyDb, userId: string) {
         .where(eq(delayedTasks.userId, userId))
         .orderBy(asc(delayedTasks.scheduledFor)),
     ]);
+
+  const decisionIds = [
+    ...new Set(
+      eventRows
+        .map((e) => e.decisionId)
+        .filter((id): id is string => Boolean(id)),
+    ),
+  ];
+  const decisionRows =
+    decisionIds.length > 0
+      ? await db
+          .select()
+          .from(jevDecisions)
+          .where(inArray(jevDecisions.id, decisionIds))
+      : [];
 
   const evByObj = new Map(evRows.map((e) => [e.objectiveId, e]));
   const objById = new Map(accessibleObjs.map((o) => [o.id, o]));

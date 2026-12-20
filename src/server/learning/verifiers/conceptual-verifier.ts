@@ -50,14 +50,25 @@ export function verifyConceptualResponse(
   const detectedConcepts: string[] = [];
 
   const rejectsDirectCausation =
-    /\b(no|not|doesn't|does not|don't|cannot|can't|false|wrong|unlikely)\b/.test(lower) ||
+    /\b(no|not|doesn't|does not|don't|would not|wouldn't|won't|cannot|can't|false|wrong|unlikely)\b/.test(
+      lower,
+    ) ||
     /correlation (alone )?(does not|doesn't|cannot) (prove|mean|imply|establish) causation/.test(
       lower,
     );
 
   const affirmsDirectCausation =
-    causalClaimKeywords.some((k) => lower.includes(k.toLowerCase())) ||
-    (/^\s*yes\b/.test(lower) && !/yes.*confound|yes.*common cause/.test(lower));
+    !rejectsDirectCausation &&
+    (causalClaimKeywords.some((k) => {
+      const needle = k.toLowerCase();
+      const idx = lower.indexOf(needle);
+      if (idx === -1) return false;
+      const surrounding = lower.slice(Math.max(0, idx - 32), Math.min(lower.length, idx + needle.length + 32));
+      return !/\b(no|not|would not|wouldn't|won't|doesn't|does not|don't|never|cannot|can't)\b/.test(
+        surrounding,
+      );
+    }) ||
+      (/^\s*yes\b/.test(lower) && !/yes.*confound|yes.*common cause/.test(lower)));
 
   const matchedConfounder = confounderKeywords.filter((kw) =>
     lower.includes(kw.toLowerCase()),

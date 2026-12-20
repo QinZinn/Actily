@@ -151,7 +151,7 @@ export function verifyFractionResponse(input: FractionVerifierInput): VerifierRe
       lower,
     );
   const mentionsSmallerDenomRule =
-    /smaller denominator|smaller bottom|\b\d+\s+is smaller than\s+\d+|\b\d+\s*<\s*\d+/.test(
+    /smaller denominator|smaller bottom|(?<!\/)\b\d+\s+is smaller than\s+\d+(?!\/)|(?<!\/)\b\d+\s*<\s*\d+(?!\/)/.test(
       lower,
     );
 
@@ -256,7 +256,7 @@ export function verifyFractionResponse(input: FractionVerifierInput): VerifierRe
     return {
       domain: "math_fractions",
       answerCorrect: false,
-      reasoningStatus: "unsupported_claim",
+      reasoningStatus: "wrong_answer",
       validReasoningPreserved: false,
       shouldDefer: false,
       detectedConcepts,
@@ -284,10 +284,10 @@ function detectChosenLargerFraction(
   const right = formatFraction(rightRaw);
 
   const biggerLeft = new RegExp(
-    `(${escapeRegex(left)}[^.\\n]{0,40}\\b(larger|bigger|greater|more|longer|wins)\\b|${escapeRegex(left)}\\s*>\\s*${escapeRegex(right)}|\\b(pick|choose|answer is)\\s+${escapeRegex(left)})`,
+    `(${escapeRegex(left)}\\s+(?:is\\s+)?(?:larger|bigger|greater|more|longer|wins)|${escapeRegex(left)}\\s*>\\s*${escapeRegex(right)}|${escapeRegex(right)}\\s+(?:is\\s+)?(?:smaller|less)\\s+than\\s+${escapeRegex(left)}|${escapeRegex(right)}\\s*<\\s*${escapeRegex(left)}|\\b(?:pick|choose|answer is)\\s+${escapeRegex(left)})`,
   );
   const biggerRight = new RegExp(
-    `(${escapeRegex(right)}[^.\\n]{0,40}\\b(larger|bigger|greater|more|longer|wins)\\b|${escapeRegex(right)}\\s*>\\s*${escapeRegex(left)}|\\b(pick|choose|answer is)\\s+${escapeRegex(right)})`,
+    `(${escapeRegex(right)}\\s+(?:is\\s+)?(?:larger|bigger|greater|more|longer|wins)|${escapeRegex(right)}\\s*>\\s*${escapeRegex(left)}|${escapeRegex(left)}\\s+(?:is\\s+)?(?:smaller|less)\\s+than\\s+${escapeRegex(right)}|${escapeRegex(left)}\\s*<\\s*${escapeRegex(right)}|\\b(?:pick|choose|answer is)\\s+${escapeRegex(right)})`,
   );
 
   const lMatch = biggerLeft.test(lower);
@@ -297,8 +297,12 @@ function detectChosenLargerFraction(
 
   // Check if response starts directly with one of the fractions (e.g., "2/5 because 5 is smaller than 7")
   const trimmed = lower.trim();
-  if (trimmed.startsWith(left)) return left;
-  if (trimmed.startsWith(right)) return right;
+  if (trimmed.startsWith(left) && !new RegExp(`^${escapeRegex(left)}\\s+(?:is\\s+)?(?:smaller|less)`).test(trimmed)) {
+    return left;
+  }
+  if (trimmed.startsWith(right) && !new RegExp(`^${escapeRegex(right)}\\s+(?:is\\s+)?(?:smaller|less)`).test(trimmed)) {
+    return right;
+  }
 
   const leftIdx = lower.indexOf(left);
   const rightIdx = lower.indexOf(right);

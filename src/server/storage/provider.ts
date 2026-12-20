@@ -6,7 +6,7 @@ import {
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
-import { del as blobDel, put as blobPut } from "@vercel/blob";
+import { del as blobDel } from "@vercel/blob";
 
 export interface StorageProvider {
   putObject(key: string, body: Buffer, contentType: string): Promise<string>;
@@ -98,24 +98,16 @@ export class S3StorageProvider implements StorageProvider {
 }
 
 export class VercelBlobStorageProvider implements StorageProvider {
-  async putObject(key: string, body: Buffer, contentType: string): Promise<string> {
-    const token = process.env.BLOB_READ_WRITE_TOKEN?.trim();
-    if (!token) {
-      throw new Error("BLOB_READ_WRITE_TOKEN must be set when STORAGE_PROVIDER=vercel-blob");
-    }
-    const result = await blobPut(key, body, {
-      access: "public",
-      contentType,
-      token,
-      addRandomSuffix: true,
-    });
-    return result.url;
+  async putObject(_key: string, _body: Buffer, _contentType: string): Promise<string> {
+    throw new Error(
+      "STORAGE_PROVIDER=vercel-blob cannot be used for private study materials with @vercel/blob@1.1.1 (public-only access). Configure STORAGE_PROVIDER=s3 with a private S3 or Cloudflare R2 bucket in production.",
+    );
   }
 
-  async getObject(urlOrKey: string): Promise<Buffer> {
-    const res = await fetch(urlOrKey);
-    if (!res.ok) throw new Error(`Failed to fetch blob (${res.status})`);
-    return Buffer.from(await res.arrayBuffer());
+  async getObject(_urlOrKey: string): Promise<Buffer> {
+    throw new Error(
+      "STORAGE_PROVIDER=vercel-blob is disabled for private storage. Use STORAGE_PROVIDER=s3.",
+    );
   }
 
   async deleteObject(urlOrKey: string): Promise<void> {

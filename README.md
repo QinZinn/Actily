@@ -84,11 +84,12 @@ pnpm test:e2e
 3. Set `AUTH_SECRET` (32+ random characters) and `CRON_SECRET`.
 4. Set `OPENROUTER_API_KEY` and your chosen OpenRouter model IDs (`OPENROUTER_DEFAULT_MODEL` and/or `OPENROUTER_MODEL_MAY`, `OPENROUTER_MODEL_JEV`, `OPENROUTER_MODEL_TUTOR`, `OPENROUTER_MODEL_INGEST`, optional `OPENROUTER_MODEL_OCR` & `OPENROUTER_MODEL_EMBEDDING`).
 5. Configure private object storage:
-   - `STORAGE_PROVIDER=s3` with `S3_BUCKET`, `S3_REGION`, `S3_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` (Cloudflare R2 or AWS S3), **or**
-   - `STORAGE_PROVIDER=vercel-blob` with `BLOB_READ_WRITE_TOKEN`.
+   - `STORAGE_PROVIDER=s3` with `S3_BUCKET`, `S3_REGION`, `S3_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` (private Cloudflare R2 or AWS S3 bucket). *(Note: `@vercel/blob@1.1.1` only supports public blob access, so Actily rejects `STORAGE_PROVIDER=vercel-blob` for private study documents.)*
 6. Deploy — `vercel.json` automatically wires the `/api/jobs/process` Cron job every 5 minutes as a retry safety net alongside Next.js `after()` asynchronous upload processing.
 
 ## Post-Launch Evaluation & Current Limitations
+
+- **Vercel upload body size limit:** Actily validates up to 15 MB per file on the server, while Vercel Serverless Route Handlers cap direct request bodies at 4.5 MB. For files between 4.5 MB and 15 MB on Vercel, upgrade `/api/sources/upload` to issue direct-to-S3 presigned upload URLs.
 
 - **Live provider verification:** Automated CI/local tests use an explicitly opted-in deterministic test harness (`ACTILY_TEST_AI_MODE=deterministic`, disabled in production) and mocked OpenRouter HTTP responses; verify your chosen OpenRouter model IDs with a live key before public launch.
 - **Serverless OCR limits:** Scanned PDF pages rely on `OPENROUTER_MODEL_OCR` via OpenRouter PDF file input rather than a native Tesseract binary so deployment stays compatible with Vercel Serverless. Pages without OCR or with uncertain formulas are flagged `needs_review` while valid pages remain usable.

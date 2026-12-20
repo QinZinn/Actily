@@ -4,6 +4,7 @@ export type VerifierReasoningStatus =
   | "arithmetic_slip"
   | "invalid_rule_applied"
   | "unsupported_claim"
+  | "wrong_answer"
   | "insufficient_evidence";
 
 export interface VerifierResult {

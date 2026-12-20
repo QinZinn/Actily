@@ -6,10 +6,11 @@ import {
   type Card,
   type Grade,
 } from "ts-fsrs";
-import { and, eq } from "drizzle-orm";
+import { and, eq, lte, or } from "drizzle-orm";
 import type { ActilyDb } from "@/server/db/client";
 import {
   cardReviews,
+  delayedTasks,
   evidenceEvents,
   flashcards,
   objectiveEvidence,
@@ -229,11 +230,43 @@ export async function rateFlashcard(
   if (!card) throw new NotFoundError("Flashcard not found");
   assertResourceOwner(params.userId, card.userId, false);
 
+  // Server-side delayed-check gate: block rating cards while a related delayed check is due
+  const dueDelayedForObj = await db
+    .select()
+    .from(delayedTasks)
+    .where(
+      and(
+        eq(delayedTasks.userId, params.userId),
+        eq(delayedTasks.objectiveId, card.objectiveId),
+        or(
+          eq(delayedTasks.status, "scheduled"),
+          eq(delayedTasks.status, "due"),
+          eq(delayedTasks.status, "snoozed"),
+        ),
+        lte(delayedTasks.scheduledFor, now),
+      ),
+    );
+  const activeGatingTask = dueDelayedForObj.find(
+    (t) => !t.snoozedUntil || t.snoozedUntil <= now,
+  );
+  if (activeGatingTask) {
+    throw new BadRequestError(
+      "Complete or snooze the due delayed application check for this objective before reviewing related flashcards.",
+      "GATED_BY_DELAYED_CHECK",
+    );
+  }
+
   if (params.idempotencyKey) {
     const existingLog = await db
       .select()
       .from(cardReviews)
-      .where(eq(cardReviews.idempotencyKey, params.idempotencyKey))
+      .where(
+        and(
+          eq(cardReviews.userId, params.userId),
+          eq(cardReviews.cardId, card.id),
+          eq(cardReviews.idempotencyKey, params.idempotencyKey),
+        ),
+      )
       .limit(1);
     if (existingLog[0]) {
       return {

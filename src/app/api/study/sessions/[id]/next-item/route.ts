@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/server/db/client";
 import { requireSessionUser } from "@/server/auth/session";
-import { assertResourceOwner, NotFoundError } from "@/server/auth/guards";
+import { assertResourceOwner, BadRequestError, NotFoundError } from "@/server/auth/guards";
 import { studySessions } from "@/server/db/schema";
 import { selectNextPracticeItem } from "@/server/learning/selector";
 import { handleApiError } from "@/server/http/errors";
@@ -22,6 +22,12 @@ export async function GET(
       .limit(1);
     if (!session) throw new NotFoundError("Study session not found");
     assertResourceOwner(user.id, session.userId, false);
+    if (session.sessionType === "delayed_check") {
+      throw new BadRequestError(
+        "Delayed application check sessions are locked to their reserved item.",
+        "DELAYED_CHECK_LOCKED",
+      );
+    }
 
     const url = new URL(req.url);
     const excludeParam = url.searchParams.get("exclude");

@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { Pool } from "pg";
+import { sql } from "drizzle-orm";
 import { drizzle as drizzlePg, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { drizzle as drizzlePglite } from "drizzle-orm/pglite";
 import { PGlite } from "@electric-sql/pglite";
@@ -88,8 +89,23 @@ export async function getDb(): Promise<ActilyDb> {
 
         const { runMigrations } = await import("./migrate");
         const { seedStarterUnits } = await import("./seed");
-        await runMigrations(db);
-        await seedStarterUnits(db);
+        const isRemotePostgres = Boolean(
+          databaseUrl &&
+            (databaseUrl.startsWith("postgres://") ||
+              databaseUrl.startsWith("postgresql://")),
+        );
+        if (isRemotePostgres) {
+          await db.execute(sql`SELECT pg_advisory_lock(834719201)`);
+          try {
+            await runMigrations(db);
+            await seedStarterUnits(db);
+          } finally {
+            await db.execute(sql`SELECT pg_advisory_unlock(834719201)`);
+          }
+        } else {
+          await runMigrations(db);
+          await seedStarterUnits(db);
+        }
         state.initialized = true;
         return db;
       } catch (err) {

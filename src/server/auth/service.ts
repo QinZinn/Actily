@@ -159,6 +159,19 @@ export async function updateUserPreferences(
   return toPublicUser(updated);
 }
 
+const EVIDENCE_RANK: Record<string, number> = {
+  not_attempted: 0,
+  needs_recheck: 1,
+  with_help: 2,
+  independent: 3,
+};
+
+function mergeDimensionState<T extends string>(existing: T, incoming: T): T {
+  return (EVIDENCE_RANK[incoming] ?? 0) > (EVIDENCE_RANK[existing] ?? 0)
+    ? incoming
+    : existing;
+}
+
 export async function syncGuestToUser(
   db: ActilyDb,
   params: { guestUserId: string; targetUserId: string; consentGranted: boolean },
@@ -185,120 +198,139 @@ export async function syncGuestToUser(
     };
   }
 
-  const [guest] = await db
-    .select()
-    .from(users)
-    .where(eq(users.id, params.guestUserId))
-    .limit(1);
-  if (!guest || !guest.isGuest) {
-    return {
-      syncedCollections: 0,
-      syncedSessions: 0,
-      syncedEvidence: 0,
-      syncedFlashcards: 0,
-      syncedDelayedTasks: 0,
-    };
-  }
+  return db.transaction(async (tx) => {
+    const [guest] = await tx
+      .select()
+      .from(users)
+      .where(eq(users.id, params.guestUserId))
+      .limit(1);
+    if (!guest || !guest.isGuest) {
+      return {
+        syncedCollections: 0,
+        syncedSessions: 0,
+        syncedEvidence: 0,
+        syncedFlashcards: 0,
+        syncedDelayedTasks: 0,
+      };
+    }
 
-  const movedCollections = await db
-    .update(collections)
-    .set({ ownerId: params.targetUserId })
-    .where(eq(collections.ownerId, params.guestUserId))
-    .returning({ id: collections.id });
+    const movedCollections = await tx
+      .update(collections)
+      .set({ ownerId: params.targetUserId })
+      .where(eq(collections.ownerId, params.guestUserId))
+      .returning({ id: collections.id });
 
-  await db
-    .update(sources)
-    .set({ ownerId: params.targetUserId })
-    .where(eq(sources.ownerId, params.guestUserId));
+    await tx
+      .update(sources)
+      .set({ ownerId: params.targetUserId })
+      .where(eq(sources.ownerId, params.guestUserId));
 
-  await db
-    .update(passages)
-    .set({ ownerId: params.targetUserId })
-    .where(eq(passages.ownerId, params.guestUserId));
+    await tx
+      .update(passages)
+      .set({ ownerId: params.targetUserId })
+      .where(eq(passages.ownerId, params.guestUserId));
 
-  await db
-    .update(objectives)
-    .set({ ownerId: params.targetUserId })
-    .where(eq(objectives.ownerId, params.guestUserId));
+    await tx
+      .update(objectives)
+      .set({ ownerId: params.targetUserId })
+      .where(eq(objectives.ownerId, params.guestUserId));
 
-  const movedSessions = await db
-    .update(studySessions)
-    .set({ userId: params.targetUserId })
-    .where(eq(studySessions.userId, params.guestUserId))
-    .returning({ id: studySessions.id });
+    const movedSessions = await tx
+      .update(studySessions)
+      .set({ userId: params.targetUserId })
+      .where(eq(studySessions.userId, params.guestUserId))
+      .returning({ id: studySessions.id });
 
-  await db
-    .update(sessionTurns)
-    .set({ userId: params.targetUserId })
-    .where(eq(sessionTurns.userId, params.guestUserId));
+    await tx
+      .update(sessionTurns)
+      .set({ userId: params.targetUserId })
+      .where(eq(sessionTurns.userId, params.guestUserId));
 
-  // Merge objective_evidence without violating unique (userId, objectiveId)
-  const guestEvRows = await db
-    .select()
-    .from(objectiveEvidence)
-    .where(eq(objectiveEvidence.userId, params.guestUserId));
-  let syncedEvidence = 0;
-  for (const ev of guestEvRows) {
-    const existingTarget = await db
+    // Merge objective_evidence cleanly, preserving the stronger evidence state per dimension
+    const guestEvRows = await tx
       .select()
       .from(objectiveEvidence)
-      .where(
-        and(
-          eq(objectiveEvidence.userId, params.targetUserId),
-          eq(objectiveEvidence.objectiveId, ev.objectiveId),
-        ),
-      )
-      .limit(1);
-    if (!existingTarget[0]) {
-      await db
-        .update(objectiveEvidence)
-        .set({ userId: params.targetUserId })
-        .where(eq(objectiveEvidence.id, ev.id));
-      syncedEvidence++;
-    } else {
-      await db.delete(objectiveEvidence).where(eq(objectiveEvidence.id, ev.id));
+      .where(eq(objectiveEvidence.userId, params.guestUserId));
+    let syncedEvidence = 0;
+    for (const ev of guestEvRows) {
+      const existingTarget = await tx
+        .select()
+        .from(objectiveEvidence)
+        .where(
+          and(
+            eq(objectiveEvidence.userId, params.targetUserId),
+            eq(objectiveEvidence.objectiveId, ev.objectiveId),
+          ),
+        )
+        .limit(1);
+      if (!existingTarget[0]) {
+        await tx
+          .update(objectiveEvidence)
+          .set({ userId: params.targetUserId })
+          .where(eq(objectiveEvidence.id, ev.id));
+        syncedEvidence++;
+      } else {
+        const target = existingTarget[0];
+        await tx
+          .update(objectiveEvidence)
+          .set({
+            recallState: mergeDimensionState(target.recallState, ev.recallState),
+            explanationState: mergeDimensionState(target.explanationState, ev.explanationState),
+            transferState: mergeDimensionState(target.transferState, ev.transferState),
+            retentionState: mergeDimensionState(target.retentionState, ev.retentionState),
+            hasDeferredAttempt: target.hasDeferredAttempt || ev.hasDeferredAttempt,
+            confirmedMisconception:
+              target.confirmedMisconception ?? ev.confirmedMisconception,
+            misconceptionRetested:
+              target.misconceptionRetested || ev.misconceptionRetested,
+            updatedAt: new Date(),
+          })
+          .where(eq(objectiveEvidence.id, target.id));
+        await tx.delete(objectiveEvidence).where(eq(objectiveEvidence.id, ev.id));
+        syncedEvidence++;
+      }
     }
-  }
 
-  await db
-    .update(evidenceEvents)
-    .set({ userId: params.targetUserId })
-    .where(eq(evidenceEvents.userId, params.guestUserId));
+    await tx
+      .update(evidenceEvents)
+      .set({ userId: params.targetUserId })
+      .where(eq(evidenceEvents.userId, params.guestUserId));
 
-  await db
-    .update(itemExposures)
-    .set({ userId: params.targetUserId })
-    .where(eq(itemExposures.userId, params.guestUserId));
+    await tx
+      .update(itemExposures)
+      .set({ userId: params.targetUserId })
+      .where(eq(itemExposures.userId, params.guestUserId));
 
-  const movedCards = await db
-    .update(flashcards)
-    .set({ userId: params.targetUserId })
-    .where(eq(flashcards.userId, params.guestUserId))
-    .returning({ id: flashcards.id });
+    const movedCards = await tx
+      .update(flashcards)
+      .set({ userId: params.targetUserId })
+      .where(eq(flashcards.userId, params.guestUserId))
+      .returning({ id: flashcards.id });
 
-  await db
-    .update(cardReviews)
-    .set({ userId: params.targetUserId })
-    .where(eq(cardReviews.userId, params.guestUserId));
+    await tx
+      .update(cardReviews)
+      .set({ userId: params.targetUserId })
+      .where(eq(cardReviews.userId, params.guestUserId));
 
-  const movedDelayed = await db
-    .update(delayedTasks)
-    .set({ userId: params.targetUserId })
-    .where(eq(delayedTasks.userId, params.guestUserId))
-    .returning({ id: delayedTasks.id });
+    const movedDelayed = await tx
+      .update(delayedTasks)
+      .set({ userId: params.targetUserId })
+      .where(eq(delayedTasks.userId, params.guestUserId))
+      .returning({ id: delayedTasks.id });
 
-  await db
-    .update(backgroundJobs)
-    .set({ userId: params.targetUserId })
-    .where(eq(backgroundJobs.userId, params.guestUserId));
+    await tx
+      .update(backgroundJobs)
+      .set({ userId: params.targetUserId })
+      .where(eq(backgroundJobs.userId, params.guestUserId));
 
-  return {
-    syncedCollections: movedCollections.length,
-    syncedSessions: movedSessions.length,
-    syncedEvidence,
-    syncedFlashcards: movedCards.length,
-    syncedDelayedTasks: movedDelayed.length,
-  };
+    return {
+      syncedCollections: movedCollections.length,
+      syncedSessions: movedSessions.length,
+      syncedEvidence,
+      syncedFlashcards: movedCards.length,
+      syncedDelayedTasks: movedDelayed.length,
+    };
+  });
 }
 
 export async function exportUserData(db: ActilyDb, userId: string) {
@@ -333,7 +365,7 @@ export async function exportUserData(db: ActilyDb, userId: string) {
     exportedAt: new Date().toISOString(),
     user: toPublicUser(user),
     collections: userCollections,
-    sources: userSources,
+    sources: userSources.map(({ storageKey: _omitted, ...safeSource }) => safeSource),
     objectives: userObjectives,
     studySessions: userSessions,
     sessionTurns: userTurns,

@@ -13,6 +13,7 @@ import { assertResourceOwner, BadRequestError, NotFoundError } from "@/server/au
 import type { AiProvider } from "@/server/ai/provider";
 import type { StorageProvider } from "@/server/storage/provider";
 import type { ObjectiveRubric } from "@/lib/types/domain";
+import { IngestProposalSchema } from "@/server/ingestion/pipeline";
 
 export async function listLibraryForUser(db: ActilyDb, userId: string) {
   const userCollections = await db
@@ -232,8 +233,9 @@ export async function deleteSourceCompletely(
   if (!source) throw new NotFoundError("Source not found");
   assertResourceOwner(userId, source.ownerId, false);
 
+  // Delete stored file object BEFORE deleting DB row so storage failures propagate instead of leaving orphaned private files
   if (source.storageKey) {
-    await storage.deleteObject(source.storageKey).catch(() => {});
+    await storage.deleteObject(source.storageKey);
   }
 
   // Delete unverified items derived from this source and cascade-delete source + versions + passages
@@ -285,24 +287,7 @@ export async function createCollectionFromTopic(
   }
 
   // Otherwise propose a private AI-overview collection + editable starter objective via OpenRouter
-  const proposal = await aiProvider.completeJson<{
-    objectives?: Array<{
-      title?: string;
-      description?: string;
-      domain?: "math_fractions" | "conceptual" | "general";
-      keyIdeas?: string[];
-      commonErrors?: string[];
-      rubric?: ObjectiveRubric;
-      items?: Array<{
-        prompt: string;
-        itemType?: "teach_seed" | "practice" | "transfer" | "delayed_check";
-        expectedReasoning: string;
-        acceptedAlternatives?: string[];
-        hintText?: string;
-        isReservedForDelayed?: boolean;
-      }>;
-    }>;
-  }>({
+  const proposalRaw = await aiProvider.completeJson<unknown>({
     role: "ingest",
     messages: [
       {
@@ -317,7 +302,8 @@ export async function createCollectionFromTopic(
     ],
   });
 
-  const proposed = proposal.data.objectives?.[0];
+  const parsedProposal = IngestProposalSchema.safeParse(proposalRaw.data);
+  const proposed = parsedProposal.success ? parsedProposal.data.objectives[0] : undefined;
   const [collection] = await db
     .insert(collections)
     .values({

@@ -49,8 +49,15 @@ function Workspace({ initial }: { initial: StudySessionDetailsDto }) {
   const pending = controls.pending || send.pending;
   const assisted = exposures.some((entry) => entry.practiceItemId === item?.id && entry.assisted);
   const hintText = hint && hint.practiceItemId === item?.id ? hint.hintText : assisted ? item?.hintText ?? undefined : undefined;
-  const finished = delayed && details.turns.some((turn) => turn.mode === "practice" &&
-    details.decisions.some((decision) => decision.learnerTurnId === turn.id));
+  const delayedPracticeTurns = details.turns.filter(
+    (turn) =>
+      turn.role === "learner" &&
+      turn.mode === "practice" &&
+      details.decisions.some((decision) => decision.learnerTurnId === turn.id),
+  );
+  const finished =
+    delayed &&
+    (details.evidence.retentionState !== "not_attempted" || delayedPracticeTurns.length >= 2);
   const closed = session.status === "completed" || session.status === "exited" || finished;
   const StatusIcon = session.status === "paused" ? Play : Pause;
 

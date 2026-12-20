@@ -170,6 +170,7 @@ export async function getReviewQueue(
     .map((c) => ({
       ...c,
       objectiveTitle: objById.get(c.objectiveId)?.title ?? "Study objective",
+      gatedByDelayedTaskId: dueDelayedByObjective.get(c.objectiveId) ?? null,
     }));
 
   const dueCards = allCards
@@ -271,8 +272,12 @@ export async function completeDelayedTask(
     .where(eq(delayedTasks.id, task.id))
     .returning();
 
-  // If assisted or needs_recheck, schedule a fresh 7-day follow-up on a second reserved item when available
-  if (params.outcome === "with_help" || params.outcome === "needs_recheck") {
+  // If assisted, needs_recheck, or not yet independently established, schedule a fresh 7-day follow-up when a second reserved item is available
+  if (
+    params.outcome === "with_help" ||
+    params.outcome === "needs_recheck" ||
+    params.outcome === "not_attempted"
+  ) {
     await scheduleDelayedTaskIfEligible(db, {
       userId: params.userId,
       objectiveId: task.objectiveId,

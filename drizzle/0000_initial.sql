@@ -242,8 +242,8 @@ CREATE TABLE IF NOT EXISTS card_reviews (
   idempotency_key text
 );
 
-CREATE UNIQUE INDEX IF NOT EXISTS card_reviews_idempotency_idx
-  ON card_reviews (idempotency_key);
+CREATE UNIQUE INDEX IF NOT EXISTS card_reviews_user_card_idempotency_idx
+  ON card_reviews (user_id, card_id, idempotency_key);
 
 CREATE TABLE IF NOT EXISTS delayed_tasks (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -275,6 +275,10 @@ CREATE TABLE IF NOT EXISTS background_jobs (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 
+CREATE UNIQUE INDEX IF NOT EXISTS collections_starter_slug_idx
+  ON collections (slug) WHERE is_starter = true;
+CREATE UNIQUE INDEX IF NOT EXISTS objectives_collection_slug_idx
+  ON objectives (collection_id, slug);
 CREATE INDEX IF NOT EXISTS passages_owner_source_idx ON passages (owner_id, source_id);
 CREATE INDEX IF NOT EXISTS objectives_collection_idx ON objectives (collection_id);
 CREATE INDEX IF NOT EXISTS practice_items_objective_idx ON practice_items (objective_id);
