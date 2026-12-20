@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getDb } from "@/server/db/client";
 import { requireSessionUser } from "@/server/auth/session";
 import { getRuntimeAiProvider } from "@/server/ai/factory";
+import { wireRetrievalHook } from "@/server/ingestion/retrieval";
 import { resolveRequestClock } from "@/server/learning/clock";
 import { submitExploreQuestion } from "@/server/learning/study-service";
 import { handleApiError } from "@/server/http/errors";
@@ -23,13 +24,15 @@ export async function POST(
     const { id } = await context.params;
     const body = ExploreSchema.parse(await req.json());
     const headerKey = req.headers.get("idempotency-key") ?? undefined;
+    const aiProvider = getRuntimeAiProvider();
+    wireRetrievalHook(db, aiProvider);
     const data = await submitExploreQuestion(db, {
       userId: user.id,
       sessionId: id,
       question: body.question,
       selectedPassageId: body.selectedPassageId,
       idempotencyKey: body.idempotencyKey ?? headerKey,
-      aiProvider: getRuntimeAiProvider(),
+      aiProvider,
       clock: resolveRequestClock(req),
     });
     return NextResponse.json(data);
