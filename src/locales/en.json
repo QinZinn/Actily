@@ -1,0 +1,188 @@
+{
+  "app": {
+    "name": "Actily",
+    "tagline": "Teach to find gaps. Test on something new. Remember it later.",
+    "skipToContent": "Skip to main content",
+    "offlineBanner": "You appear to be offline. Drafts are saved locally and will sync when you reconnect.",
+    "aiUnavailableTitle": "AI tutor is temporarily unavailable",
+    "aiUnavailableBody": "Your draft is preserved. You can continue reading source passages, reviewing flashcards, and working on verified exercises while we reconnect.",
+    "retry": "Try again",
+    "loading": "Loading…",
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "close": "Close"
+  },
+  "nav": {
+    "today": "Today",
+    "library": "Library",
+    "study": "Study",
+    "review": "Review",
+    "insights": "Insights"
+  },
+  "auth": {
+    "guestBadge": "Guest session",
+    "guestNoticeTitle": "Studying as a guest",
+    "guestNoticeBody": "Your progress is stored for this browser session. Create an account anytime to sync your sessions, notes, and reviews across devices.",
+    "syncAccountCta": "Sync to account",
+    "signIn": "Sign in",
+    "createAccount": "Create account",
+    "signOut": "Sign out",
+    "emailLabel": "Email address",
+    "passwordLabel": "Password",
+    "displayNameLabel": "Name (optional)",
+    "consentSyncLabel": "Sync my current guest progress, collections, and reviews into this account",
+    "consentRequired": "Please confirm whether you want to merge your guest progress before syncing."
+  },
+  "today": {
+    "heroQuestion": "What do you want to learn?",
+    "topicPlaceholder": "Enter a topic, e.g. photosynthesis, Bayes' theorem, or comparing fractions…",
+    "startTopicCta": "Start learning",
+    "uploadShortcut": "Upload study material",
+    "recommendedHeading": "Recommended next step",
+    "resumeHeading": "Pick up where you left off",
+    "resumeCta": "Resume session",
+    "dueReviewsHeading": "Due for review",
+    "openReviewCta": "Go to Review",
+    "starterUnitsHeading": "Starter units",
+    "starterUnitsSub": "Try a reviewed unit immediately—no grade, country, or account required.",
+    "startUnitCta": "Start unit",
+    "whatDemonstrated": "Demonstrated",
+    "whatUncertain": "Still uncertain",
+    "whyNext": "Why this next"
+  },
+  "library": {
+    "heading": "Library",
+    "subtitle": "Browse reviewed starter units or upload your own study materials for cited tutoring and practice.",
+    "newCollectionCta": "New collection",
+    "collectionTitleLabel": "Collection title",
+    "collectionDescLabel": "Description (optional)",
+    "createCollectionCta": "Create collection",
+    "uploadHeading": "Upload study material",
+    "uploadLimitsNotice": "Limits: up to 5 files per collection, 15 MB and 20 rendered pages per file. Supported formats: PDF, DOCX, TXT.",
+    "uploadCta": "Upload file",
+    "status": {
+      "queued": "Queued",
+      "processing": "Processing",
+      "needs_review": "Needs review",
+      "ready": "Ready",
+      "failed": "Failed"
+    },
+    "retryProcessing": "Retry processing",
+    "inspectPassages": "Inspect passages",
+    "confirmPassage": "Confirm passage text",
+    "editObjective": "Edit objective",
+    "deleteSource": "Delete source",
+    "deleteSourceConfirm": "Delete this source and remove all indexed passages permanently?",
+    "needsReviewBanner": "Some passages or formulas need confirmation before they can be used for independent assessment. Usable sections remain available now.",
+    "aiOverviewBadge": "AI-generated overview — add source files for cited tutoring"
+  },
+  "study": {
+    "modes": {
+      "explore": "Explore",
+      "teach": "Teach",
+      "practice": "Practice"
+    },
+    "pause": "Pause",
+    "skip": "Skip",
+    "exit": "Exit without penalty",
+    "draftSaved": "Draft saved",
+    "draftSaving": "Saving draft…",
+    "explore": {
+      "heading": "Explore sources",
+      "askPlaceholder": "Ask Tutor a question about the material…",
+      "askCta": "Ask Tutor",
+      "askSelectionCta": "Ask about selected passage",
+      "sourcePanelTitle": "Source passages",
+      "generatedExampleBadge": "Generated example",
+      "notInSourceBadge": "Not answered in source",
+      "saveToFlashcards": "Save as flashcard suggestion"
+    },
+    "teach": {
+      "heading": "Teach May",
+      "subtitle": "Explain the idea in your own words. May will test your rule on a tricky case.",
+      "replyPlaceholder": "Explain how you decide, show your steps, or correct May…",
+      "sendCta": "Send explanation",
+      "correctMayCta": "Correct May",
+      "askTutorCta": "Ask Tutor for help",
+      "unresolvedFlawNotice": "There is an unresolved flawed example from earlier in this session. Clarify it before wrapping up.",
+      "summaryHeading": "Session summary",
+      "summaryOriginal": "Original claim",
+      "summaryRevision": "Revision",
+      "summarySuccess": "What worked",
+      "summaryNext": "Suggested next step",
+      "continueStudying": "Continue studying"
+    },
+    "practice": {
+      "heading": "Practice",
+      "answerPlaceholder": "Write your answer and explain your reasoning…",
+      "submitCta": "Submit response",
+      "hintCta": "Show hint (marks attempt With help)",
+      "assistedNotice": "Assistance was revealed for this item, so it counts as With help. Try a fresh unseen problem for Independent evidence.",
+      "nextUnseenCta": "Try a fresh unseen problem",
+      "unverifiedPracticeBadge": "Labeled practice — excluded from independent evidence",
+      "deterministicFallbackNotice": "AI tutor unavailable — deterministic math check only; reasoning review queued until AI reconnects."
+    }
+  },
+  "review": {
+    "heading": "Review",
+    "delayedHeading": "Delayed application checks",
+    "delayedSubtitle": "Complete or snooze delayed checks before related flashcards so cards do not reveal the answer.",
+    "startDelayedCta": "Start delayed check",
+    "snooze1Day": "Snooze 1 day",
+    "snooze3Days": "Snooze 3 days",
+    "cardsHeading": "Flashcards (FSRS)",
+    "cardsGatedNotice": "Paused until the related delayed application check is completed or snoozed.",
+    "suggestionsHeading": "Suggested flashcards",
+    "acceptCard": "Accept",
+    "editCard": "Edit",
+    "mergeCard": "Merge",
+    "dismissCard": "Dismiss",
+    "recallPrompt": "Try to recall the answer in your own words before revealing.",
+    "revealAnswer": "Reveal answer",
+    "ratings": {
+      "again": "Again",
+      "hard": "Hard",
+      "good": "Good",
+      "easy": "Easy"
+    },
+    "remindersLabel": "In-app review reminders",
+    "emptyDelayed": "No delayed application checks are due right now.",
+    "emptyCards": "No flashcards are due right now."
+  },
+  "insights": {
+    "heading": "Insights",
+    "subtitle": "See what you have demonstrated across four independent dimensions, inspect dated evidence, or dispute an interpretation.",
+    "mapHeading": "Objective map & prerequisites",
+    "timelineHeading": "Dated evidence & explanations",
+    "disputeCta": "Dispute & retry",
+    "disputePrompt": "Tell us what was misunderstood so you can retry on a fresh check:",
+    "disputeSubmit": "Submit dispute & retry",
+    "assistedTag": "With assistance",
+    "independentTag": "Independent",
+    "deferredTag": "Deferred",
+    "disputedTag": "Disputed",
+    "settingsHeading": "Preferences & data",
+    "interfaceLangLabel": "Interface language",
+    "studyLangLabel": "Study language",
+    "gradeLabel": "Grade or level (optional)",
+    "countryLabel": "Country (optional)",
+    "schoolLabel": "School or affiliation (optional)",
+    "exportDataCta": "Export my data (JSON)",
+    "deleteAccountCta": "Delete account & all data"
+  },
+  "evidence": {
+    "dimensions": {
+      "recall": "Recall",
+      "explanation": "Explanation",
+      "transfer": "Transfer",
+      "retention": "Retention"
+    },
+    "states": {
+      "not_attempted": "Not attempted",
+      "with_help": "With help",
+      "independent": "Independent",
+      "needs_recheck": "Needs recheck"
+    }
+  }
+}
