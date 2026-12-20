@@ -125,6 +125,25 @@
     "aiOverviewBadge": "AI-generated overview — add source files for cited tutoring"
   },
   "study": {
+    "personal": "Private objectives",
+    "switcher": "Study mode",
+    "conversation": "Conversation",
+    "roles": {
+      "learner": "You",
+      "may": "May",
+      "tutor": "Tutor",
+      "system": "Actily"
+    },
+    "reason": "Jev’s feedback",
+    "status": {
+      "active": "Active",
+      "paused": "Paused",
+      "completed": "Completed",
+      "exited": "Exited"
+    },
+    "paused": "Your session is paused. Resume when you’re ready.",
+    "draftFailed": "We couldn’t sync your draft. Check your connection.",
+    "limit": "Shorten your response to {limit} characters or fewer.",
     "modes": {
       "explore": "Explore",
       "teach": "Teach",
@@ -136,6 +155,13 @@
     "draftSaved": "Draft saved",
     "draftSaving": "Saving draft…",
     "explore": {
+      "intro": "Ask Tutor a question or choose a passage to discuss. Open a citation to read the original text.",
+      "label": "Your question",
+      "citation": "[p. {page}, §{section}]",
+      "clear": "Remove selected passage",
+      "cardFront": "What is the key idea in {title}?",
+      "saved": "Suggestion saved to Review",
+      "excerpt": "Only the first part of this passage will fit on the card. You can edit it in Review.",
       "heading": "Explore sources",
       "askPlaceholder": "Ask Tutor a question about the material…",
       "askCta": "Ask Tutor",
@@ -146,6 +172,11 @@
       "saveToFlashcards": "Save as flashcard suggestion"
     },
     "teach": {
+      "label": "Your explanation",
+      "correction": "May, here’s my correction.",
+      "shaded": "{label}. Each whole has {denominator} equal parts. The number shaded is {numerator}.",
+      "assisted": "You opened a hint. This attempt counts as With help.",
+      "noRecord": "Nothing recorded yet",
       "heading": "Teach May",
       "subtitle": "Explain the idea in your own words. May will test your rule on a tricky case.",
       "replyPlaceholder": "Explain how you decide, show your steps, or correct May…",
@@ -161,6 +192,8 @@
       "continueStudying": "Continue studying"
     },
     "practice": {
+      "label": "Your response",
+      "noItems": "No new problems are available right now. Try again later or keep studying with May.",
       "heading": "Practice",
       "answerPlaceholder": "Write your answer and explain your reasoning…",
       "submitCta": "Submit response",
@@ -172,6 +205,30 @@
     }
   },
   "review": {
+    "delay": "7-day follow-up",
+    "due": "Due now",
+    "locked": "Flashcard paused",
+    "upcoming": "Upcoming checks",
+    "rate": "How easy was it to recall the answer?",
+    "front": "Front",
+    "back": "Back",
+    "origin": {
+      "passage": "Saved passage",
+      "misconception": "Confirmed misunderstanding",
+      "mistake": "Corrected mistake",
+      "manual": "Your card"
+    },
+    "dialog": {
+      "edit": "Edit flashcard",
+      "delete": "Delete flashcard?",
+      "merge": "Merge flashcards"
+    },
+    "confirmDelete": "This permanently removes the flashcard from your reviews.",
+    "mergeNote": "The front and back of this suggestion will be added to the card you choose. The combined card will be accepted and the separate suggestion removed.",
+    "mergeInto": "Merge into",
+    "chooseCard": "Choose another card",
+    "noTargets": "You need another unlocked card in your review queue to merge this suggestion.",
+    "emptySuggestions": "Save a passage in Explore to add a flashcard suggestion here.",
     "heading": "Review",
     "delayedHeading": "Delayed application checks",
     "delayedSubtitle": "Complete or snooze delayed checks before related flashcards so cards do not reveal the answer.",
@@ -198,12 +255,42 @@
     "emptyCards": "No flashcards are due right now."
   },
   "insights": {
+    "prerequisites": "Prerequisites",
+    "none": "None",
+    "missing": "Unavailable objective",
+    "ready": "Ready to move on",
+    "original": "Original explanation",
+    "revised": "Revised explanation",
+    "reason": "Reason",
+    "filter": "Filter evidence by objective",
+    "all": "All objectives",
+    "to": "to",
+    "emptyTimeline": "Your dated evidence will appear here after you study or review this objective.",
+    "disputeEffect": "Your original response stays in the timeline. This dimension will be marked Needs recheck and you’ll start a fresh attempt.",
+    "languages": {
+      "en": "English",
+      "es": "Spanish",
+      "fr": "French",
+      "de": "German",
+      "vi": "Vietnamese",
+      "ja": "Japanese",
+      "pt": "Portuguese",
+      "zh": "Chinese",
+      "ko": "Korean",
+      "th": "Thai"
+    },
+    "languageNote": "The interface stays in English for now. Tutor and May explain in your study language and keep passages and citations in their original language.",
+    "save": "Save preferences",
+    "saved": "Preferences saved",
+    "deleteWarning": "This permanently deletes your account, uploaded materials, study sessions, evidence, and flashcards. You can’t undo this. Export your data first if you want to keep a copy.",
+    "confirmDelete": "Permanently delete everything",
+    "deleting": "Deleting…",
     "heading": "Insights",
     "subtitle": "See what you have demonstrated across four independent dimensions, inspect dated evidence, or dispute an interpretation.",
     "mapHeading": "Objective map & prerequisites",
     "timelineHeading": "Dated evidence & explanations",
     "disputeCta": "Dispute & retry",
-    "disputePrompt": "Tell us what was misunderstood so you can retry on a fresh check:",
+    "disputePrompt": "What was misunderstood? Enter at least 3 characters.",
     "disputeSubmit": "Submit dispute & retry",
     "assistedTag": "With assistance",
     "independentTag": "Independent",

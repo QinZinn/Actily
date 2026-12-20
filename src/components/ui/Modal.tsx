@@ -9,9 +9,10 @@ type ModalProps = {
   onDismiss: () => void;
   children: React.ReactNode;
   wide?: boolean;
+  sheet?: boolean;
 };
 
-export function Modal({ title, onDismiss, children, wide }: ModalProps) {
+export function Modal({ title, onDismiss, children, wide, sheet }: ModalProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const heading = useId();
   useLayoutEffect(() => {
@@ -22,7 +23,9 @@ export function Modal({ title, onDismiss, children, wide }: ModalProps) {
   }, []);
 
   return (
-    <dialog ref={ref} aria-labelledby={heading} className={wide ? "w-[min(48rem,100%-2rem)]" : ""}
+    <dialog ref={ref} aria-labelledby={heading}
+      className={sheet ? "mt-auto mb-0 max-h-[85dvh] w-full max-w-2xl rounded-b-none pb-[env(safe-area-inset-bottom)]"
+        : wide ? "w-[min(48rem,100%-2rem)]" : ""}
       onCancel={(event) => { event.preventDefault(); onDismiss(); }}>
       <div className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-hairline bg-surface py-3 pr-3 pl-5 sm:pl-6">
         <h2 id={heading}>{title}</h2>
