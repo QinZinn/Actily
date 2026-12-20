@@ -1,0 +1,13 @@
+node_modules/
+.next/
+out/
+.env
+.env.local
+.env.*.local
+.superpowers/
+.actily-pglite/
+.actily-storage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+.vercel/
