@@ -209,8 +209,8 @@ export function verifyFractionResponse(input: FractionVerifierInput): VerifierRe
     };
   }
 
-  // Case 4: Equal-numerator pair
-  if (answerCorrect === true && sameNumerators) {
+  // Case 4: Equal-numerator pair (also handles follow-up rule refinements that don't repeat the initial fraction pick)
+  if (sameNumerators && answerCorrect !== false) {
     if (mentionsSameNumerator && mentionsPieceSize) {
       return {
         domain: "math_fractions",
@@ -223,7 +223,7 @@ export function verifyFractionResponse(input: FractionVerifierInput): VerifierRe
         notes: "Learner explicitly stated both equal-numerator scope and piece-size rationale.",
       };
     }
-    if (mentionsSmallerDenomRule || mentionsSameNumerator || mentionsPieceSize) {
+    if (answerCorrect === true && (mentionsSmallerDenomRule || mentionsSameNumerator || mentionsPieceSize)) {
       return {
         domain: "math_fractions",
         answerCorrect: true,
