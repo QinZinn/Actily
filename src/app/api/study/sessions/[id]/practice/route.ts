@@ -4,6 +4,7 @@ import { getDb } from "@/server/db/client";
 import { requireSessionUser } from "@/server/auth/session";
 import { getRuntimeAiProvider } from "@/server/ai/factory";
 import { resolveRequestClock } from "@/server/learning/clock";
+import { wireDelayedSchedulerHooks } from "@/server/learning/delayed-scheduler";
 import { submitPracticeAttempt } from "@/server/learning/study-service";
 import { handleApiError } from "@/server/http/errors";
 
@@ -24,6 +25,7 @@ export async function POST(
     const { id } = await context.params;
     const body = PracticeSchema.parse(await req.json());
     const headerKey = req.headers.get("idempotency-key") ?? undefined;
+    wireDelayedSchedulerHooks(db);
     const data = await submitPracticeAttempt(db, {
       userId: user.id,
       sessionId: id,

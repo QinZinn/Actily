@@ -4,6 +4,7 @@ import { getDb } from "@/server/db/client";
 import { requireSessionUser } from "@/server/auth/session";
 import { getRuntimeAiProvider } from "@/server/ai/factory";
 import { resolveRequestClock } from "@/server/learning/clock";
+import { wireDelayedSchedulerHooks } from "@/server/learning/delayed-scheduler";
 import { submitTeachTurn } from "@/server/learning/study-service";
 import { handleApiError } from "@/server/http/errors";
 
@@ -22,6 +23,7 @@ export async function POST(
     const { id } = await context.params;
     const body = TeachSchema.parse(await req.json());
     const headerKey = req.headers.get("idempotency-key") ?? undefined;
+    wireDelayedSchedulerHooks(db);
     const data = await submitTeachTurn(db, {
       userId: user.id,
       sessionId: id,
