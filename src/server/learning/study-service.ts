@@ -18,7 +18,8 @@ import {
 } from "@/server/db/schema";
 import { assertResourceOwner, BadRequestError, NotFoundError } from "@/server/auth/guards";
 import { AiProviderUnavailableError } from "@/server/ai/errors";
-import { buildJevPrompt, buildMayPrompt, buildTutorPrompt } from "@/server/ai/prompts";
+import { buildMayPrompt, buildTutorPrompt } from "@/server/ai/prompts";
+import { runJevDecision } from "@/server/ai/jev-decision";
 import type { AiProvider } from "@/server/ai/provider";
 import type {
   CitationRef,
@@ -701,7 +702,9 @@ export async function submitTeachTurn(
     .filter((t) => t.role === "may")
     .map((t) => ({ id: t.id, content: t.content, isFlawedExample: t.isFlawedExample }));
 
-  const jevPrompt = buildJevPrompt({
+  // Call Jev via OpenRouter (Decisions API or Chat JSON; throws BEFORE writing any turn on 503 and preserves draftText!)
+  const jevResponse = await runJevDecision({
+    aiProvider: params.aiProvider,
     objectiveId: objective.id,
     objectiveTitle: objective.title,
     rubric: objective.rubricJson,
@@ -724,15 +727,6 @@ export async function submitTeachTurn(
       prompt: c.prompt,
       itemType: c.itemType,
     })),
-  });
-
-  // Call Jev via OpenRouter (if 503/unavailable, throws BEFORE writing any turn and preserves draftText!)
-  const jevResponse = await params.aiProvider.completeJson<Record<string, unknown>>({
-    role: "jev",
-    messages: [
-      { role: "system", content: jevPrompt.system },
-      { role: "user", content: jevPrompt.user },
-    ],
   });
 
   const nextUnproductiveStreak =
@@ -1190,35 +1184,29 @@ export async function submitPracticeAttempt(
   });
 
   const syntheticId = "pending-practice-turn";
-  const jevPrompt = buildJevPrompt({
-    objectiveId: objective.id,
-    objectiveTitle: objective.title,
-    rubric: objective.rubricJson,
-    excerpts,
-    learnerTurns: [{ id: syntheticId, content: trimmed, assisted }],
-    mayTurns: [{ id: item.id, content: item.prompt, isFlawedExample: false }],
-    priorEvidence: {
-      recall: evidence.recallState,
-      explanation: evidence.explanationState,
-      transfer: evidence.transferState,
-      retention: evidence.retentionState,
-      confirmedMisconception: evidence.confirmedMisconception,
-    },
-    assistanceRevealedOnCurrentItem: assisted,
-    verifierResult,
-    substantiveTurnsUsed: session.substantiveTurnCount,
-    maxSubstantiveTurns: 6,
-    candidateNextItems: [],
-  });
 
   let jevResponse: { data: Record<string, unknown>; modelId: string } | null = null;
   try {
-    jevResponse = await params.aiProvider.completeJson<Record<string, unknown>>({
-      role: "jev",
-      messages: [
-        { role: "system", content: jevPrompt.system },
-        { role: "user", content: jevPrompt.user },
-      ],
+    jevResponse = await runJevDecision({
+      aiProvider: params.aiProvider,
+      objectiveId: objective.id,
+      objectiveTitle: objective.title,
+      rubric: objective.rubricJson,
+      excerpts,
+      learnerTurns: [{ id: syntheticId, content: trimmed, assisted }],
+      mayTurns: [{ id: item.id, content: item.prompt, isFlawedExample: false }],
+      priorEvidence: {
+        recall: evidence.recallState,
+        explanation: evidence.explanationState,
+        transfer: evidence.transferState,
+        retention: evidence.retentionState,
+        confirmedMisconception: evidence.confirmedMisconception,
+      },
+      assistanceRevealedOnCurrentItem: assisted,
+      verifierResult,
+      substantiveTurnsUsed: session.substantiveTurnCount,
+      maxSubstantiveTurns: 6,
+      candidateNextItems: [],
     });
   } catch (err) {
     if (

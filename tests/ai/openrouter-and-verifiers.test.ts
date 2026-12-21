@@ -1,8 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
+import os from "node:os";
+import path from "node:path";
 import { resolveModelForRole } from "@/server/ai/config";
 import { AiConfigurationError, AiProviderUnavailableError } from "@/server/ai/errors";
 import { OpenRouterAiProvider } from "@/server/ai/provider";
 import { buildTutorPrompt, wrapUntrustedSourceContent } from "@/server/ai/prompts";
+import { runJevDecision } from "@/server/ai/jev-decision";
+import { LocalStorageProvider } from "@/server/storage/provider";
 import { verifyFractionResponse } from "@/server/learning/verifiers/fraction-verifier";
 import { verifyConceptualResponse } from "@/server/learning/verifiers/conceptual-verifier";
 import { STARTER_UNITS } from "@/server/db/seed-data";
@@ -167,5 +171,154 @@ describe("Task 3: OpenRouter adapter (no hard-coded models) and deterministic ve
       hasUnverifiedSource: true,
     });
     expect(deferred.shouldDefer).toBe(true);
+  });
+
+  it("calls OpenRouter POST /api/v1/decisions for Decision Models and maps calibrated results to JevDecisionOutput", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          model: "provider/test-decision-model",
+          answers: {
+            action: {
+              type: "choice",
+              choice: "clarify",
+              probabilities: { clarify: 0.84, offer_transfer: 0.16 },
+              confidence: 0.86,
+            },
+            misconception: {
+              type: "choice",
+              choice: "unconfirmed",
+              probabilities: { unconfirmed: 0.78, none: 0.22 },
+              confidence: 0.8,
+            },
+            explanation_state: {
+              type: "choice",
+              choice: "unchanged",
+              probabilities: { unchanged: 0.9 },
+              confidence: 0.9,
+            },
+            transfer_state: {
+              type: "choice",
+              choice: "unchanged",
+              probabilities: { unchanged: 0.95 },
+              confidence: 0.95,
+            },
+            should_defer: {
+              type: "noul",
+              noul: 0.1,
+              confidence: 0.9,
+            },
+          },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+
+    const provider = new OpenRouterAiProvider({
+      env: {
+        OPENROUTER_API_KEY: "test-key",
+        OPENROUTER_MODEL_JEV: "provider/test-decision-model",
+        OPENROUTER_DEFAULT_MODEL: "provider/test-chat-model",
+      },
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+
+    const fractionsUnit = STARTER_UNITS[0];
+    const result = await runJevDecision({
+      aiProvider: provider,
+      objectiveId: "obj-1",
+      objectiveTitle: fractionsUnit.objective.title,
+      rubric: fractionsUnit.objective.rubric,
+      excerpts: [],
+      learnerTurns: [{ id: "turn-1", content: "2/5 because 5 is smaller than 7.", assisted: false }],
+      mayTurns: [{ id: "may-1", content: "Which is larger, 2/5 or 2/7?", isFlawedExample: false }],
+      priorEvidence: {
+        recall: "not_attempted",
+        explanation: "not_attempted",
+        transfer: "not_attempted",
+        retention: "not_attempted",
+        confirmedMisconception: null,
+      },
+      assistanceRevealedOnCurrentItem: false,
+      verifierResult: {
+        domain: "math_fractions",
+        answerCorrect: true,
+        reasoningStatus: "incomplete_rule",
+        validReasoningPreserved: true,
+        shouldDefer: false,
+        detectedConcepts: [],
+        notes: "Rule scope is unclear.",
+      },
+      substantiveTurnsUsed: 0,
+      maxSubstantiveTurns: 6,
+      candidateNextItems: [],
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toMatch(/\/decisions$/);
+    const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+    expect(body.model).toBe("provider/test-decision-model");
+    expect(body.state).toBeTruthy();
+    expect(body.questions).toBeTruthy();
+
+    expect(result.modelId).toBe("provider/test-decision-model");
+    expect(result.data.action).toBe("clarify");
+    expect(result.data.misconception).toBe("unconfirmed");
+    expect(result.data.evidenceTurnIds).toEqual(["turn-1"]);
+  });
+
+  it("sends generous max_tokens and low reasoning effort in completeChat and retries cleanly if provider rejects reasoning param", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ error: "Unknown parameter: reasoning" }), { status: 400 }),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            model: "provider/test-chat",
+            choices: [{ message: { content: "Which is larger, 1/3 or 3/5?" } }],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      );
+
+    const provider = new OpenRouterAiProvider({
+      env: {
+        OPENROUTER_API_KEY: "test-key",
+        OPENROUTER_MODEL_MAY: "provider/test-chat",
+      },
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+
+    const res = await provider.completeChat({
+      role: "may",
+      messages: [{ role: "user", content: "Hello May" }],
+    });
+
+    expect(res.content).toBe("Which is larger, 1/3 or 3/5?");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const firstBody = JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body));
+    const secondBody = JSON.parse(String((fetchMock.mock.calls[1][1] as RequestInit).body));
+    expect(firstBody.max_tokens).toBeGreaterThanOrEqual(2400);
+    expect(firstBody.reasoning).toEqual({ effort: "low" });
+    expect(secondBody.reasoning).toBeUndefined();
+  });
+
+  it("uses os.tmpdir() for LocalStorageProvider when running on Vercel", () => {
+    const prevVercel = process.env.VERCEL;
+    const prevDir = process.env.LOCAL_STORAGE_DIR;
+    process.env.VERCEL = "1";
+    delete process.env.LOCAL_STORAGE_DIR;
+    try {
+      const storage = new LocalStorageProvider();
+      expect(storage.getBaseDir()).toBe(path.join(os.tmpdir(), "actily-storage"));
+    } finally {
+      if (prevVercel === undefined) delete process.env.VERCEL;
+      else process.env.VERCEL = prevVercel;
+      if (prevDir === undefined) delete process.env.LOCAL_STORAGE_DIR;
+      else process.env.LOCAL_STORAGE_DIR = prevDir;
+    }
   });
 });

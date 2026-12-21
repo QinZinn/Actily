@@ -50,3 +50,36 @@ export function getOpenRouterBaseUrl(env: EnvMap = process.env): string {
     "",
   );
 }
+
+export type JevApiMode = "auto" | "decisions" | "chat";
+
+export function resolveJevApiMode(env: EnvMap = process.env): JevApiMode {
+  const raw = env.OPENROUTER_JEV_API_MODE?.trim().toLowerCase();
+  if (raw === "decisions" || raw === "chat" || raw === "auto") {
+    return raw;
+  }
+  return "auto";
+}
+
+export function hasDedicatedJevModel(env: EnvMap = process.env): boolean {
+  const jev = env.OPENROUTER_MODEL_JEV?.trim();
+  const def = env.OPENROUTER_DEFAULT_MODEL?.trim();
+  return Boolean(jev && jev !== def);
+}
+
+export function resolveReasoningEffort(env: EnvMap = process.env): string | null {
+  const raw = env.OPENROUTER_REASONING_EFFORT?.trim().toLowerCase();
+  if (raw === "none" || raw === "off" || raw === "false") return null;
+  if (raw === "minimal" || raw === "low" || raw === "medium" || raw === "high") {
+    return raw;
+  }
+  return "low";
+}
+
+export function resolveDefaultMaxTokens(env: EnvMap = process.env): number {
+  const parsed = Number(env.OPENROUTER_MAX_TOKENS);
+  if (Number.isFinite(parsed) && parsed >= 256 && parsed <= 32_000) {
+    return Math.floor(parsed);
+  }
+  return 2400;
+}

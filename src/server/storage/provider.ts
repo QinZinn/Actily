@@ -1,4 +1,5 @@
 import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import {
   DeleteObjectCommand,
@@ -18,13 +19,31 @@ export class LocalStorageProvider implements StorageProvider {
   private readonly baseDir: string;
 
   constructor(baseDir?: string) {
-    this.baseDir = baseDir ?? path.join(process.cwd(), process.env.LOCAL_STORAGE_DIR || ".actily-storage");
+    if (baseDir) {
+      this.baseDir = baseDir;
+    } else if (process.env.LOCAL_STORAGE_DIR?.trim()) {
+      const configured = process.env.LOCAL_STORAGE_DIR.trim();
+      this.baseDir = path.isAbsolute(configured)
+        ? configured
+        : process.env.VERCEL
+          ? path.join(os.tmpdir(), configured)
+          : path.join(process.cwd(), configured);
+    } else {
+      this.baseDir = process.env.VERCEL
+        ? path.join(os.tmpdir(), "actily-storage")
+        : path.join(process.cwd(), ".actily-storage");
+    }
+  }
+
+  getBaseDir(): string {
+    return this.baseDir;
   }
 
   private resolveSafePath(key: string): string {
     const normalized = path.normalize(key).replace(/^(\.\.(\/|\\|$))+/, "");
-    const target = path.resolve(this.baseDir, normalized);
-    if (!target.startsWith(path.resolve(this.baseDir))) {
+    const resolvedBase = path.resolve(this.baseDir);
+    const target = path.resolve(resolvedBase, normalized);
+    if (target !== resolvedBase && !target.startsWith(`${resolvedBase}${path.sep}`)) {
       throw new Error("Invalid storage key path traversal attempt.");
     }
     return target;
