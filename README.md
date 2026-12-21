@@ -85,7 +85,7 @@ pnpm test:e2e
 4. Set `OPENROUTER_API_KEY` and your chosen OpenRouter model IDs (`OPENROUTER_DEFAULT_MODEL` and/or `OPENROUTER_MODEL_MAY`, `OPENROUTER_MODEL_JEV`, `OPENROUTER_MODEL_TUTOR`, `OPENROUTER_MODEL_INGEST`, optional `OPENROUTER_MODEL_OCR` & `OPENROUTER_MODEL_EMBEDDING`).
 5. Configure private object storage:
    - `STORAGE_PROVIDER=s3` with `S3_BUCKET`, `S3_REGION`, `S3_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` (private Cloudflare R2 or AWS S3 bucket). *(Note: `@vercel/blob@1.1.1` only supports public blob access, so Actily rejects `STORAGE_PROVIDER=vercel-blob` for private study documents.)*
-6. Deploy — `vercel.json` automatically wires the `/api/jobs/process` Cron job every 5 minutes as a retry safety net alongside Next.js `after()` asynchronous upload processing.
+6. Deploy — `vercel.json` automatically wires a daily `/api/jobs/process` Cron job (`0 3 * * *`, compatible with Vercel Hobby) as a retry safety net alongside Next.js `after()` asynchronous upload processing.
 
 ## Post-Launch Evaluation & Current Limitations
 
