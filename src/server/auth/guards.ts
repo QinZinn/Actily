@@ -32,6 +32,16 @@ export class BadRequestError extends Error {
   }
 }
 
+export class ServerConfigError extends Error {
+  readonly status = 503;
+  readonly code: string;
+  constructor(message: string, code = "SERVER_MISCONFIGURED") {
+    super(message);
+    this.name = "ServerConfigError";
+    this.code = code;
+  }
+}
+
 export function assertResourceOwner(
   currentUserId: string,
   ownerId: string | null | undefined,

@@ -25,7 +25,7 @@ export class ApiClientError extends Error {
   }
 
   get isAiUnavailable(): boolean {
-    return this.status === 503 || this.code === "AI_UNAVAILABLE";
+    return this.code === "AI_UNAVAILABLE";
   }
 }
 

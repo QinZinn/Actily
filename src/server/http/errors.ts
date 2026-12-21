@@ -4,6 +4,7 @@ import {
   BadRequestError,
   ForbiddenError,
   NotFoundError,
+  ServerConfigError,
   UnauthorizedError,
 } from "@/server/auth/guards";
 
@@ -39,6 +40,12 @@ export function handleApiError(err: unknown): NextResponse {
   if (err instanceof NotFoundError) {
     return NextResponse.json(
       { code: "NOT_FOUND", message: err.message },
+      { status: err.status },
+    );
+  }
+  if (err instanceof ServerConfigError) {
+    return NextResponse.json(
+      { code: err.code, message: err.message },
       { status: err.status },
     );
   }

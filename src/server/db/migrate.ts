@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { sql } from "drizzle-orm";
 import type { ActilyDb } from "./client";
+import { INITIAL_MIGRATION_SQL } from "./initial-migration-sql";
 
 function splitSqlStatements(sqlContent: string): string[] {
   return sqlContent
@@ -11,8 +12,14 @@ function splitSqlStatements(sqlContent: string): string[] {
 }
 
 export async function runMigrations(db: ActilyDb): Promise<void> {
-  const migrationPath = path.join(process.cwd(), "drizzle", "0000_initial.sql");
-  const rawSql = await fs.readFile(migrationPath, "utf8");
+  let rawSql = INITIAL_MIGRATION_SQL;
+  try {
+    const migrationPath = path.join(process.cwd(), "drizzle", "0000_initial.sql");
+    rawSql = await fs.readFile(migrationPath, "utf8");
+  } catch {
+    // Fallback to bundled SQL string in serverless environments where drizzle/ is not traced
+    rawSql = INITIAL_MIGRATION_SQL;
+  }
   const statements = splitSqlStatements(rawSql);
   for (const statement of statements) {
     await db.execute(sql.raw(statement));

@@ -64,6 +64,7 @@ describe("Task 9: Static security, ownership & global constraints audit", () => 
       path.join("src", "app", "api", "auth", "login", "route.ts"),
       path.join("src", "app", "api", "auth", "register", "route.ts"),
       path.join("src", "app", "api", "auth", "logout", "route.ts"),
+      path.join("src", "app", "api", "health", "route.ts"),
     ]);
 
     const unprotected: string[] = [];

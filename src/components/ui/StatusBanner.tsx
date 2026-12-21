@@ -48,8 +48,12 @@ export function ErrorBanner({ error, onRetry, aiMessage }: {
       </StatusBanner>
     );
   }
-  const message = error instanceof ApiClientError && error.status < 500
-    ? error.message
-    : t(error instanceof TypeError ? "app.connectionError" : "app.serverError");
+  const message =
+    error instanceof ApiClientError &&
+    (error.status < 500 ||
+      error.code === "MISSING_AUTH_SECRET" ||
+      error.code === "SERVER_MISCONFIGURED")
+      ? error.message
+      : t(error instanceof TypeError ? "app.connectionError" : "app.serverError");
   return <StatusBanner variant="error" onRetry={onRetry}>{message}</StatusBanner>;
 }

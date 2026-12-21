@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 import type { ActilyDb } from "@/server/db/client";
 import { users } from "@/server/db/schema";
 import { createGuestUser, type PublicUser, toPublicUser } from "./service";
-import { UnauthorizedError } from "./guards";
+import { ServerConfigError, UnauthorizedError } from "./guards";
 
 export const SESSION_COOKIE_NAME = "actily_session";
 export const GUEST_BACKUP_COOKIE_NAME = "actily_guest_id";
@@ -15,12 +15,16 @@ const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30; // 30 days
 let ephemeralDevSecret: Uint8Array | null = null;
 
 function getSecretKey(): Uint8Array {
-  const configured = process.env.AUTH_SECRET?.trim();
+  const configured =
+    process.env.AUTH_SECRET?.trim() || process.env.NEXTAUTH_SECRET?.trim();
   if (configured && configured.length >= 16) {
     return new TextEncoder().encode(configured);
   }
   if (process.env.NODE_ENV === "production") {
-    throw new Error("AUTH_SECRET environment variable must be set in production (min 16 chars).");
+    throw new ServerConfigError(
+      "Server auth secret is not configured. Set AUTH_SECRET (at least 16 characters) in your Vercel Environment Variables.",
+      "MISSING_AUTH_SECRET",
+    );
   }
   if (!ephemeralDevSecret) {
     ephemeralDevSecret = new TextEncoder().encode(
